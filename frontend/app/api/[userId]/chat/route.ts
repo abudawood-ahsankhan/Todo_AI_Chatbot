@@ -2,31 +2,40 @@ import { NextRequest } from 'next/server';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { userId: string } }
+  { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
+    const { userId } = await params; // Await the params promise
     const { message, conversation_id } = await request.json();
+
+    // Define types for our response
+    type ToolCall = {
+      type: string;
+      id: string;
+      params: Record<string, any>;
+    };
 
     // Mock response based on the user's message
     let responseMessage = "I'm your AI assistant. How can I help you?";
-    let toolCalls = [];
+    let toolCalls: ToolCall[] = [];
 
     // Simple rule-based responses for demo purposes
     if (message.toLowerCase().includes('hello') || message.toLowerCase().includes('hi')) {
-      responseMessage = "Hello! How can I assist you with your tasks today?";
+      responseMessage = `Hello ${userId}! How can I assist you with your tasks today?`;
     } else if (message.toLowerCase().includes('create') && message.toLowerCase().includes('task')) {
       // Extract task title from message
       const taskMatch = message.match(/create.*?task.*?(?:to|for)?\s+(.+)/i);
       const taskTitle = taskMatch ? taskMatch[1] : 'a new task';
 
-      responseMessage = `I've created a task to "${taskTitle}" for you.`;
+      responseMessage = `I've created a task to "${taskTitle}" for you, ${userId}.`;
 
       toolCalls = [{
         type: 'create_task',
         id: `task-${Date.now()}`,
         params: {
           title: taskTitle,
-          status: 'pending'
+          status: 'pending',
+          userId: userId
         }
       }];
     } else if (message.toLowerCase().includes('complete') && message.toLowerCase().includes('task')) {
@@ -34,17 +43,19 @@ export async function POST(
       const taskMatch = message.match(/complete.*?task.*?(?:id\s+|#)?(\w+)/i);
       const taskId = taskMatch ? taskMatch[1] : 'some-task-id';
 
-      responseMessage = `I've marked the task as completed.`;
+      responseMessage = `I've marked the task as completed, ${userId}.`;
 
       toolCalls = [{
         type: 'complete_task',
         id: taskId,
-        params: {}
+        params: {
+          userId: userId
+        }
       }];
     } else if (message.toLowerCase().includes('list') || message.toLowerCase().includes('show') || message.toLowerCase().includes('view')) {
-      responseMessage = "Here are your tasks. You currently have 2 tasks: 'Buy groceries' (pending) and 'Finish report' (completed).";
+      responseMessage = `Here are your tasks, ${userId}. You currently have 2 tasks: 'Buy groceries' (pending) and 'Finish report' (completed).`;
     } else {
-      responseMessage = `I received your message: "${message}". How else can I assist you?`;
+      responseMessage = `I received your message: "${message}", ${userId}. How else can I assist you?`;
     }
 
     // Mock response with conversation ID
